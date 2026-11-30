@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { Header, Footer } from "@/components/layout";
 import { ThemeToggle, Button } from "@/components/ui";
 import { useUserStore } from "@/store/useUserStore";
 import { createClient } from "@/utils/supabase/client";
 import styles from "./page.module.css";
+import NewsletterPreferences from "@/components/newsletter/NewsletterPreferences";
 
 export default function SettingsPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -99,6 +101,12 @@ export default function SettingsPage() {
       <main className={styles.main}>
         <div className={styles.container}>
           <h1 className={styles.title}>Settings</h1>
+          <NewsletterPreferences />
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Your Healthspan profile</h2>
+            <p className={styles.sectionDescription}>Choose your display name, introduce yourself, and share your interests.</p>
+            <Link href="/profile">Edit my profile →</Link>
+          </section>
           
           <div className={styles.subheadingGroup}>
             <h2 className={styles.subheading}>Preferences</h2>

@@ -13,6 +13,7 @@ import styles from "./Header.module.css";
 export default function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -40,10 +41,17 @@ export default function Header() {
   }, [showDropdown]);
 
   async function handleLogout() {
-    await supabase.auth.signOut();
-    clearProfile();
-    setShowDropdown(false);
-    router.push("/");
+    setSignOutError("");
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) { setSignOutError("Could not sign out. Please try again."); return; }
+      clearProfile();
+      setShowDropdown(false);
+      router.push("/");
+      router.refresh();
+    } catch {
+      setSignOutError("Could not connect. Please try signing out again.");
+    }
   }
 
   return (
@@ -127,6 +135,10 @@ export default function Header() {
                     <p className={styles.dropdownEmail}>{profile.email}</p>
                   </div>
                   <div className={styles.dropdownDivider} />
+                  {signOutError && <p role="alert" className={styles.dropdownItem}>{signOutError}</p>}
+                  <Link href="/profile" className={styles.dropdownItem} onClick={() => setShowDropdown(false)}>
+                    My profile
+                  </Link>
                   <Link
                     href="/settings"
                     className={styles.dropdownItem}

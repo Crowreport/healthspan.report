@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Logo, Button, SearchBar } from "@/components/ui";
 import { navItems } from "@/data/mockData";
@@ -18,11 +19,19 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
   const isAuthenticated = useUserStore((s) => s.isAuthenticated);
   const clearProfile = useUserStore((s) => s.clearProfile);
   const supabase = createClient();
+  const router = useRouter();
+  const [signOutError, setSignOutError] = useState("");
 
   async function handleLogout() {
-    await supabase.auth.signOut();
-    clearProfile();
-    onClose();
+    setSignOutError("");
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) { setSignOutError("Could not sign out. Please try again."); return; }
+      clearProfile(); onClose();
+      router.push("/"); router.refresh();
+    } catch {
+      setSignOutError("Could not connect. Please try signing out again.");
+    }
   }
 
   // Prevent body scroll when menu is open
@@ -99,12 +108,16 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
         <div className={styles.authSection}>
           {isAuthenticated && profile ? (
             <div className={styles.authenticatedSection}>
+              <Link href="/profile" onClick={onClose} className={styles.navLink}>
+                My profile
+              </Link>
               <Link href="/settings" onClick={onClose} className={styles.navLink}>
                 Settings
               </Link>
               <Button variant="outline" fullWidth onClick={handleLogout}>
                 Sign out
               </Button>
+              {signOutError && <p role="alert">{signOutError}</p>}
             </div>
           ) : (
             <>

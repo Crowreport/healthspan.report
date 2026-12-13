@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED_ROUTES = ["/admin", "/library", "/settings"];
+const PROTECTED_ROUTES = ["/admin", "/library", "/settings", "/profile"];
 const ADMIN_ROUTES = ["/admin", "/api/admin"];
 const API_ROUTES = ["/api/"];
 

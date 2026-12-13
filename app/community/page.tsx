@@ -1,53 +1,36 @@
 import type { Metadata } from "next";
-import { Header, Footer } from "@/components/layout";
-import styles from "./page.module.css";
-import GroupList from "@/components/community/GroupList";
-import CommunityGroups from "@/components/community/CommunityGroups";
+import Link from "next/link";
+import { Footer, Header } from "@/components/layout";
+import { getCurrentUser } from "@/lib/auth";
+import CommunityExperience from "./CommunityExperience";
+import styles from "./community.module.css";
 
 export const metadata: Metadata = {
-  title: "Community | Healthspan Report",
-  description:
-    "Discover Healthspan community groups and connect with other members.",
+  title: "Community Groups | Healthspan Report",
+  robots: { index: false, follow: false },
 };
 
-export default function CommunityPage() {
-  return (
-    <>
-      <Header />
+export default async function CommunityPage({
+  searchParams,
+}: { searchParams: Promise<{ demo?: string }> }) {
+  const isDevelopment = process.env.NODE_ENV === "development";
+  const demo = isDevelopment && (await searchParams).demo === "1";
+  const user = demo ? null : await getCurrentUser();
+  const member = user ? { id: user.id, name: "", moderator: user.role === "admin" } : null;
 
-      <main className={styles.container}>
-        <header className={styles.pageHeader}>
-          <h1 className={styles.title}>Community</h1>
-          <p className={styles.description}>
-            Connect with others, share experiences, and
-            explore topics that matter to you.
-          </p>
-        </header>
-
-        <section
-          className={styles.section}
-          aria-labelledby="explore-heading"
-        >
-          <h2 id="explore-heading" className={styles.sectionTitle}>
-            Explore Groups
-          </h2>
-
-        <CommunityGroups />
-        </section>
-
-        <section
-          className={styles.section}
-          aria-labelledby="my-groups-heading"
-        >
-          <h2 id="my-groups-heading" className={styles.sectionTitle}>
-            My Groups
-          </h2>
-
-        <GroupList groups={[]} status="unavailable" />
-        </section>
-      </main>
-
-      <Footer />
-    </>
-  );
+  return <>
+    {!demo && <Header />}
+    <main className={styles.page}>
+      <header className={styles.intro}>
+        <p className={styles.eyebrow}>Healthspan Report</p>
+        <h1>Community Groups</h1>
+        <p>Find people with shared interests and join the conversation.</p>
+        {isDevelopment && !demo && (
+          <Link className={styles.demoLink} href="/community?demo=1">Open meeting demo</Link>
+        )}
+      </header>
+      <CommunityExperience member={member} demo={demo} />
+    </main>
+    {!demo && <Footer />}
+  </>;
 }

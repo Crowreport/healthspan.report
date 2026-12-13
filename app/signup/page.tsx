@@ -1,13 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 
 import { createClient } from "@/utils/supabase/client";
 import { Header, Footer } from "@/components/layout";
 import { Button, Input, Logo } from "@/components/ui";
 import styles from "./page.module.css";
+import { authCallbackUrl, authEmailError, passwordValidation } from "@/lib/authFlow";
+import NewsletterConsent from "@/components/newsletter/NewsletterConsent";
+import { NEWSLETTER_CONSENT_VERSION } from "@/lib/newsletter";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -19,11 +22,14 @@ export default function SignUpPage() {
   const [lastName, setLastName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [newsletterOptIn, setNewsletterOptIn] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const submitting = useRef(false);
 
   async function handleSignUp() {
+    if (submitting.current) return;
     setError("");
     setMessage("");
 
@@ -39,7 +45,7 @@ export default function SignUpPage() {
     }
 
     const usernameRegex = /^[a-zA-Z0-9_]+$/;
-    if (!usernameRegex.test(username)) {
+    if (!usernameRegex.test(username.trim())) {
       setError("Username can only contain letters, numbers, and underscores");
       return;
     }
@@ -54,44 +60,34 @@ export default function SignUpPage() {
       return;
     }
 
-    if (password !== confirmPassword) {
-      setError("Passwords don't match");
-      return;
-    }
-
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters");
-      return;
-    }
-
+    const passwordError = passwordValidation(password, confirmPassword);
+    if (passwordError) { setError(passwordError); return; }
+    submitting.current = true;
     setLoading(true);
-
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/api/auth/confirm`,
-        data: {
-          username: username.trim(),
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-          role: "member",
+    try {
+      const { error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(), password,
+        options: {
+          emailRedirectTo: authCallbackUrl(window.location.origin, "signup"),
+          data: {
+            username: username.trim(), first_name: firstName.trim(), last_name: lastName.trim(),
+            newsletter_opt_in: newsletterOptIn,
+            newsletter_consent_version: NEWSLETTER_CONSENT_VERSION,
+          },
         },
-      },
-    });
-
-    setLoading(false);
-
-    if (signUpError) {
-      setError(signUpError.message);
-      return;
-    }
-
-    if (data.user && !data.user.email_confirmed_at) {
-      setMessage("Registration successful! Please check your email to verify your account.");
-      setTimeout(() => {
-        router.push(`/check-email?email=${encodeURIComponent(email)}`);
-      }, 2000);
+      });
+      if (signUpError) {
+        setError(signUpError.code?.includes("rate_limit") ? authEmailError(signUpError)
+          : "We could not create your account. Please check your details and try again.");
+        return;
+      }
+      setMessage("Check your email for the next step.");
+      router.push(`/check-email?email=${encodeURIComponent(email.trim())}`);
+    } catch {
+      setError("We could not connect. Your details are still here; please try again.");
+    } finally {
+      submitting.current = false;
+      setLoading(false);
     }
   }
 
@@ -109,13 +105,14 @@ export default function SignUpPage() {
               </p>
             </div>
 
-            {error && <div className={styles.alert} data-type="error">{error}</div>}
-            {message && <div className={styles.alert} data-type="success">{message}</div>}
+            {error && <div className={styles.alert} data-type="error" role="alert">{error}</div>}
+            {message && <div className={styles.alert} data-type="success" role="status">{message}</div>}
 
             <form className={styles.form} onSubmit={(e) => { e.preventDefault(); handleSignUp(); }}>
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 label="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -127,6 +124,8 @@ export default function SignUpPage() {
               <Input
                 id="username"
                 type="text"
+                autoComplete="username"
+                maxLength={20}
                 label="Username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -140,6 +139,8 @@ export default function SignUpPage() {
                 <Input
                   id="firstName"
                   type="text"
+                  autoComplete="given-name"
+                  maxLength={100}
                   label="First name"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
@@ -150,6 +151,8 @@ export default function SignUpPage() {
                 <Input
                   id="lastName"
                   type="text"
+                  autoComplete="family-name"
+                  maxLength={100}
                   label="Last name"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
@@ -162,6 +165,8 @@ export default function SignUpPage() {
               <Input
                 id="password"
                 type="password"
+                autoComplete="new-password"
+                minLength={6}
                 label="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -174,6 +179,8 @@ export default function SignUpPage() {
               <Input
                 id="confirmPassword"
                 type="password"
+                autoComplete="new-password"
+                minLength={6}
                 label="Confirm password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -181,6 +188,9 @@ export default function SignUpPage() {
                 required
                 disabled={loading}
               />
+
+              <NewsletterConsent id="signup-newsletter" checked={newsletterOptIn}
+                onChange={setNewsletterOptIn} disabled={loading} />
 
               <Button type="submit" disabled={loading} fullWidth>
                 {loading ? "Creating account..." : "Create account"}

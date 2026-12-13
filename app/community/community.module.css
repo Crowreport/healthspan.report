@@ -1,0 +1,89 @@
+.page {
+  max-width: 1200px;
+  min-height: 75vh;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  color: var(--color-text);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.intro { padding-block: 1rem 1.8rem; }
+.eyebrow { color: var(--color-primary-hover); font-weight: 700; font-size: .9rem; letter-spacing: .035em; }
+.intro h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); line-height: 1.1; font-weight: 750; margin: .3rem 0 .65rem; }
+.intro p:not(.eyebrow) { font-size: 1.15rem; color: var(--color-text-secondary); }
+.board { display: grid; grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); align-items: start; gap: 1.25rem; }
+.panel, .directory {
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+}
+.panel h2 { font-size: 1.65rem; font-weight: 720; line-height: 1.25; margin-bottom: .45rem; }
+.directory h2, .discussionTitle { font-size: 1.2rem; font-weight: 700; margin-bottom: .8rem; }
+.directory ul { list-style: none; padding: 0; margin: .65rem 0; display: grid; gap: .6rem; }
+.groupCard, .toolbar button, .primary, .secondary, .small, .profileLink, .demoBar select {
+  min-height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: .55rem;
+  padding: .55rem .85rem;
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+}
+.groupCard { width: 100%; text-align: left; display: grid; background: var(--color-surface-alt); }
+.groupCard span, .meta, .byline time { color: var(--color-text-secondary); font-size: .9rem; font-weight: 450; }
+.groupCard[aria-pressed="true"], .toolbar button[aria-pressed="true"] { background: var(--color-bg-alt); border-color: var(--color-primary-hover); color: var(--color-text); }
+.toolbar, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.toolbar { margin: 1.1rem 0; }
+.profileLink { margin-left: auto; text-decoration: underline; }
+.primary { display: inline-flex; align-items: center; justify-content: center; background: var(--color-primary-hover); color: white; border-color: transparent; }
+.secondary, .small { background: var(--color-surface); color: var(--color-text); }
+.page button:enabled { cursor: pointer; }
+.page button:disabled { opacity: .55; }
+.page :is(button, a, input, textarea, select):focus-visible { outline: 3px solid var(--color-primary-hover); outline-offset: 3px; }
+.groupHeader, .demoBar { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .9rem; }
+.groupHeader { padding-bottom: 1rem; }
+.groupHeader .meta { margin-top: .5rem; }
+.demoBar { border: 1px solid var(--color-border); background: var(--color-bg-alt); border-radius: .75rem; padding: .85rem 1rem; }
+.demoBar label, .form label { display: grid; gap: .35rem; font-weight: 650; }
+.demoBar select { background: var(--color-surface); }
+.form { display: grid; gap: .7rem; margin: .9rem 0; }
+.form input, .form textarea {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  padding: .65rem .75rem;
+  font: inherit;
+  font-weight: 400;
+}
+.form textarea { resize: vertical; }
+.discussionTitle { margin-top: 1.4rem; }
+.empty { background: var(--color-surface-alt); border-radius: .6rem; padding: 1rem; color: var(--color-text-secondary); }
+.thread { border: 1px solid var(--color-border); border-radius: .75rem; margin: .75rem 0; padding: .9rem; overflow-wrap: anywhere; }
+.thread h3 { font-weight: 700; }
+.reply { border-top: 1px solid var(--color-border); padding-top: .8rem; margin-top: .8rem; }
+.replies { padding-left: .75rem; }
+.byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: .55rem; }
+.messageBody { white-space: pre-wrap; margin: .35rem 0 .75rem; overflow-wrap: anywhere; }
+.notice, .error { background: var(--color-surface); padding: .65rem .85rem; margin: .75rem 0; border: 1px solid var(--color-border); border-radius: .55rem; }
+.notice { border-left: .3rem solid var(--color-success); }
+.error { border-left: .3rem solid var(--color-error); }
+@media (max-width: 670px) {
+  .board { grid-template-columns: 1fr; }
+  .profileLink { margin-left: 0; }
+}
+
+.demoLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: .75rem;
+  color: var(--color-primary-hover);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}

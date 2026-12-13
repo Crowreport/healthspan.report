@@ -1,16 +1,49 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { Header, Footer } from "@/components/layout";
-import { Button } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
 import styles from "./page.module.css";
+import { createClient } from "@/utils/supabase/client";
+import { authCallbackUrl, authEmailError } from "@/lib/authFlow";
 
 function CheckEmailContent() {
   const searchParams = useSearchParams();
-  const email = searchParams.get("email") || "your email";
+  const email = searchParams.get("email") || "";
+  const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const [resendEmail, setResendEmail] = useState(email);
+  const [cooldown, setCooldown] = useState(hasEmail ? 60 : 0);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const submitting = useRef(false);
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resendEmail);
+
+  useEffect(() => {
+    const timer = setInterval(() => setCooldown((value) => Math.max(0, value - 1)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  async function resend() {
+    if (submitting.current || cooldown > 0 || !validEmail) return;
+    submitting.current = true;
+    setSending(true); setError(""); setMessage("");
+    try {
+      const { error: sendError } = await createClient().auth.resend({
+        type: "signup", email: resendEmail.trim(),
+        options: { emailRedirectTo: authCallbackUrl(window.location.origin, "signup") },
+      });
+      if (sendError) setError(authEmailError(sendError));
+      else setMessage("If your account still needs confirmation, a new link is on its way.");
+    } catch {
+      setError("We could not connect. Please try again shortly.");
+    } finally {
+      setCooldown(60); setSending(false); submitting.current = false;
+    }
+  }
 
   return (
     <div className={styles.container}>
@@ -31,9 +64,9 @@ function CheckEmailContent() {
           </div>
           <h1 className={styles.title}>Check your email</h1>
           <p className={styles.subtitle}>
-            We&apos;ve sent a verification link to
+            Check your inbox for a confirmation link for
           </p>
-          <p className={styles.email}>{email}</p>
+          <p className={styles.email}>{email || "your email address"}</p>
         </div>
 
         <div className={styles.instructions}>
@@ -47,6 +80,14 @@ function CheckEmailContent() {
             <br />
             Check your spam folder. Verification emails sometimes end up there.
           </div>
+          {error && <p role="alert">{error}</p>}
+          {message && <p role="status">{message}</p>}
+          {!hasEmail && <Input id="resend-email" type="email" autoComplete="email" label="Confirmation email address"
+            value={resendEmail} onChange={(event) => setResendEmail(event.target.value)} disabled={sending} />}
+          <Button type="button" variant="secondary" fullWidth
+            disabled={sending || cooldown > 0 || !validEmail} onClick={() => { void resend(); }}>
+            {sending ? "Sending…" : cooldown > 0 ? `Resend available in ${cooldown}s` : "Resend confirmation email"}
+          </Button>
 
           <div className={styles.actions}>
             <Link href="/login">
@@ -55,6 +96,7 @@ function CheckEmailContent() {
               </Button>
             </Link>
           </div>
+          <p>Already confirmed your email? You can sign in with your existing account.</p>
         </div>
       </div>
     </div>

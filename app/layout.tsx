@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import Script from "next/script";
 import ChatWidget from "@/components/chat/ChatWidget";
+import AuthStateSync from "@/components/auth/AuthStateSync";
 import "./globals.css";
 
 const THEME_INIT_SCRIPT = `(() => {
@@ -80,6 +81,7 @@ export default function RootLayout({
         </Script>
       </head>
       <body className={`${inter.variable} antialiased`}>
+        <AuthStateSync />
         {children}
         <ChatWidget />
       </body>

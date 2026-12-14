@@ -18,6 +18,7 @@ function LoginForm() {
   const setProfile = useUserStore((s) => s.setProfile);
   const queryMessage = searchParams.get("message");
   const destination = safeAuthReturnPath(searchParams.get("redirectedFrom"));
+  const signUpHref = `/signup?redirectedFrom=${encodeURIComponent(destination)}`;
   const initialFeedback = (() => {
     if (queryMessage === "email-verified") {
       return {
@@ -126,7 +127,7 @@ function LoginForm() {
             disabled={loading}
           />
 
-          
+
 
           <Button type="submit" disabled={loading} fullWidth>
             {loading ? "Signing in..." : "Sign in"}
@@ -134,12 +135,12 @@ function LoginForm() {
         </form>
 
         <div className={styles.forgotLink}>
-            <Link href="/forgot-password">Forgot your password?</Link>
-          </div>
+          <Link href="/forgot-password">Forgot your password?</Link>
+        </div>
 
         <p className={styles.footerText}>
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className={styles.link}>
+          <Link href={signUpHref} className={styles.link}>
             Sign up
           </Link>
         </p>

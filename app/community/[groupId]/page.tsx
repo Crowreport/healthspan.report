@@ -1,46 +1,73 @@
+
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Header, Footer } from "@/components/layout";
-import CommunityGroupDetails from "@/components/community/CommunityGroupDetails";
+import { getCurrentUser } from "@/lib/auth";
 
-import styles from "./page.module.css";
+import CommunityExperience from "../CommunityExperience";
+import styles from "../community.module.css";
 
 export const metadata: Metadata = {
   title: "Community Group | Healthspan Report",
-  description: "Learn more about a Healthspan community group.",
+  robots: { index: false, follow: false },
 };
 
 interface GroupPageProps {
-  params: Promise<{
-    groupId: string;
-  }>;
+  params: Promise<{ groupId: string }>;
+  searchParams: Promise<{ demo?: string }>;
 }
 
 export default async function GroupPage({
   params,
+  searchParams,
 }: GroupPageProps) {
-  const { groupId } = await params;
+  const [{ groupId }, query] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+
+  const demo =
+    process.env.NODE_ENV === "development" &&
+    query.demo === "1";
+
+  const user = demo ? null : await getCurrentUser();
+
+  const member = user
+    ? {
+        id: user.id,
+        name: "",
+        moderator: user.role === "admin",
+      }
+    : null;
 
   return (
     <>
-      <Header />
+      {!demo && <Header />}
 
-      <main className={styles.container}>
-        <Link
-          href="/community"
-          className={styles.backLink}
-        >
-          ← Back to Community
-        </Link>
+      <main className={styles.page}>
+        <header className={styles.intro}>
+          <p className={styles.eyebrow}>
+            Healthspan Report
+          </p>
 
-        <CommunityGroupDetails
-          key={groupId}
-          groupId={groupId}
+          <h1>Community Group</h1>
+
+          <Link
+            href={demo ? "/community?demo=1" : "/community"}
+          >
+            ← Back to Community
+          </Link>
+        </header>
+
+        <CommunityExperience
+          member={member}
+          demo={demo}
+          initialGroupId={groupId}
         />
       </main>
 
-      <Footer />
+      {!demo && <Footer />}
     </>
   );
 }

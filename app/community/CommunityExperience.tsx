@@ -6,47 +6,101 @@ import type { CommunityMember, CommunityStore, DiscussionMessage, Group, Report 
 import { createCommunityStore } from "@/lib/communityClient";
 import { demoCommunityStore, demoMembers } from "@/lib/communityDemo";
 import styles from "./community.module.css";
+import { useRouter } from "next/navigation";
 
 const messageLimit = 2000;
 const formatDate = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium" });
 
 type MessageForm = { message: DiscussionMessage; action: "reply" | "edit" | "report" };
 
-export default function CommunityExperience({ member, demo }: { member: CommunityMember | null; demo: boolean }) {
+export default function CommunityExperience({
+  member,
+  demo,
+  initialGroupId,
+}: {
+  member: CommunityMember | null;
+  demo: boolean;
+  initialGroupId?: string;
+}) {
   const [demoId, setDemoId] = useState(demoMembers[0].id);
   const current = demo ? demoMembers.find((entry) => entry.id === demoId)! : member;
   const store = useMemo(() => demo ? demoCommunityStore : current ? createCommunityStore() : null, [demo, current]);
   if (!current || !store) {
+    const returnTo = initialGroupId
+      ? `/community/${encodeURIComponent(initialGroupId)}`
+      : "/community";
+
+    const signInHref =
+      `/login?redirectedFrom=${encodeURIComponent(returnTo)}`;
     return <section className={styles.panel}>
       <h2>Find a group that fits you</h2>
       <p>Sign in to browse groups, join a discussion, and see your memberships.</p>
-      <Link className={styles.primary} href="/login?redirectedFrom=%2Fcommunity">Sign in to Community</Link>
+      <Link className={styles.primary} href={signInHref}>
+        Sign in to Community
+      </Link>
     </section>;
   }
-  return <>
-    {demo && <div className={styles.demoBar}>
-      <div><strong>Meeting demo</strong><p>Sample groups and accounts. Activity stays in this browser.</p></div>
-      <label>View as
-        <select value={demoId} onChange={(event) => setDemoId(event.target.value)}>
-          {demoMembers.map((entry) => <option key={entry.id} value={entry.id}>
-            {entry.name}{entry.moderator ? " (moderator)" : ""}
-          </option>)}
-        </select>
-      </label>
-    </div>}
-    <CommunityBoard key={current.id} member={current} store={store} demo={demo} />
-  </>;
+
+  return (
+    <>
+      {demo && (
+        <div className={styles.demoBar}>
+          <div>
+            <strong>Meeting demo</strong>
+            <p>
+              Sample groups and accounts.
+              Activity stays in this browser.
+            </p>
+          </div>
+
+          <label>
+            View as
+            <select
+              value={demoId}
+              onChange={(event) => setDemoId(event.target.value)}
+            >
+              {demoMembers.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name}
+                  {entry.moderator ? " (moderator)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+
+      <CommunityBoard
+        key={`${current.id}:${initialGroupId ?? "directory"}`}
+        member={current}
+        store={store}
+        demo={demo}
+        initialGroupId={initialGroupId}
+      />
+    </>
+  );
+
 }
 
-function CommunityBoard({ member, store, demo }: { member: CommunityMember; store: CommunityStore; demo: boolean }) {
+function CommunityBoard({
+  member,
+  store,
+  demo,
+  initialGroupId,
+}: {
+  member: CommunityMember;
+  store: CommunityStore;
+  demo: boolean;
+  initialGroupId?: string;
+}) {
+  const router = useRouter();
   const [groups, setGroups] = useState<Group[]>([]);
   const [messages, setMessages] = useState<DiscussionMessage[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"groups" | "mine" | "moderation">("groups");
   const [revision, setRevision] = useState(0);
   const [groupLoading, setGroupLoading] = useState(true);
-  const [feedLoading, setFeedLoading] = useState(false);
+  const [feedLoading, setFeedLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [feedError, setFeedError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -60,7 +114,9 @@ function CommunityBoard({ member, store, demo }: { member: CommunityMember; stor
   const [showCreate, setShowCreate] = useState(false);
 
   const listed = view === "mine" ? groups.filter((group) => group.joined) : groups;
-  const active = listed.find((group) => group.id === selected) ?? listed[0];
+  const active = initialGroupId
+    ? listed.find((group) => group.id === initialGroupId)
+    : listed[0];
   const canRead = Boolean(active && (active.joined || member.moderator));
   const activeId = active?.id;
   const openModeration = view === "moderation";
@@ -79,15 +135,48 @@ function CommunityBoard({ member, store, demo }: { member: CommunityMember; stor
 
   useEffect(() => {
     if (!openModeration && (!active || !canRead)) return;
+
     let stale = false;
+
     const request = openModeration
-      ? store.reports(member).then((data) => { if (!stale) setReports(data); })
-      : active && store.messages(member, active).then((data) => { if (!stale) setMessages(data); });
-    request?.then(() => { if (!stale) setFeedError(""); })
-      .catch(() => { if (!stale) setFeedError(openModeration ? "Couldn’t load reports." : "Couldn’t load this discussion."); })
-      .finally(() => { if (!stale) setFeedLoading(false); });
-    return () => { stale = true; };
-  }, [store, member, active, canRead, revision, openModeration]);
+      ? store.reports(member).then((data) => {
+        if (!stale) setReports(data);
+      })
+      : active
+        ? store.messages(member, active).then((data) => {
+          if (!stale) setMessages(data);
+        })
+        : Promise.resolve();
+
+    request
+      .then(() => {
+        if (!stale) setFeedError("");
+      })
+      .catch(() => {
+        if (stale) return;
+
+        setFeedError(
+          openModeration
+            ? "Couldn’t load reports."
+            : "Couldn’t load this discussion."
+        );
+
+        if (openModeration) {
+          setReports([]);
+        } else {
+          setMessages([]);
+        }
+      })
+      .finally(() => {
+        if (!stale) setFeedLoading(false);
+      });
+
+    return () => {
+      stale = true;
+    };
+  }, [store, member, active, canRead, revision, openModeration, view]);
+
+
 
   async function act(operation: () => Promise<void>, success: string) {
     if (inFlight.current) return false;
@@ -97,6 +186,7 @@ function CommunityBoard({ member, store, demo }: { member: CommunityMember; stor
     setNotice("");
     try {
       await operation();
+      setFeedLoading(true);
       setRevision((value) => value + 1);
       setNotice(success);
       return true;
@@ -117,19 +207,19 @@ function CommunityBoard({ member, store, demo }: { member: CommunityMember; stor
     setNotice("");
     setForm(null);
     setShowCreate(false);
-    if (next === "moderation") setFeedLoading(true);
-    else if (view === "moderation") setFeedLoading(false);
+    setFeedLoading(true);
   }
 
+
   function selectGroup(group: Group) {
-    if (activeId === group.id) return;
-    setSelected(group.id);
-    setForm(null);
-    setFeedError("");
-    setActionError("");
-    setNotice("");
-    setFeedLoading(group.joined || member.moderator);
+    if (initialGroupId === group.id) return;
+
+    router.push(
+      `/community/${encodeURIComponent(group.id)}${demo ? "?demo=1" : ""
+      }`
+    );
   }
+
 
   async function publish(group: Group, body: string, parent: string | null) {
     const value = body.trim();
@@ -188,12 +278,16 @@ function CommunityBoard({ member, store, demo }: { member: CommunityMember; stor
     {notice && <p className={styles.notice} role="status">{notice}</p>}
     {actionError && <p className={styles.error} role="alert">{actionError}</p>}
     {(loadError || feedError) && <div className={styles.error} role="alert">
-      {feedError || loadError} <button className={styles.small} onClick={() => setRevision((value) => value + 1)}>Try again</button>
+      {feedError || loadError} <button className={styles.small} onClick={() => {
+        setFeedLoading(true);
+        setFeedError("");
+        setRevision((value) => value + 1);
+      }}>Try again</button>
     </div>}
     {openModeration ? <section className={styles.panel}>
       <h2>Reports to review</h2>
       {feedLoading ? <p>Loading reports…</p> : !reports.length && !feedError ? <p>No open reports.</p> : null}
-      {reports.map((report) => <article className={styles.thread} key={report.id}>
+      {!feedLoading && !feedError && reports.map((report) => <article className={styles.thread} key={report.id}>
         <h3>Message by {report.author}</h3>
         <p className={styles.messageBody}>{report.body}</p>
         <p><strong>Report:</strong> {report.reason}</p>
@@ -226,6 +320,29 @@ function CommunityBoard({ member, store, demo }: { member: CommunityMember; stor
           <button className={styles.primary} disabled={busy}>Create group</button>
         </form>}
       </aside>
+      {!groupLoading &&
+        !loadError &&
+        initialGroupId &&
+        view === "groups" &&
+        !groups.some((group) => group.id === initialGroupId) && (
+          <section className={styles.panel}>
+            <h2>Group unavailable</h2>
+            <p>
+              This group was not found or is not available
+              to your account.
+            </p>
+          </section>
+        )}
+      {!groupLoading &&
+        !loadError &&
+        view === "mine" &&
+        listed.length > 0 &&
+        !active && (
+          <section className={styles.panel}>
+            <h2>Select a group</h2>
+            <p>Choose one of your joined groups from the list.</p>
+          </section>
+        )}
       {active && <section className={styles.panel} aria-label={active.name}>
         <div className={styles.groupHeader}>
           <div><h2>{active.name}</h2><p>{active.description}</p>
@@ -250,7 +367,7 @@ function CommunityBoard({ member, store, demo }: { member: CommunityMember; stor
           <h3 className={styles.discussionTitle}>Discussion</h3>
           {feedLoading && <p role="status">Loading discussion…</p>}
           {!feedLoading && !feedError && !roots.length && <p className={styles.empty}>No posts yet. Start the conversation.</p>}
-          {roots.map((root) => <article key={root.id} className={styles.thread}>
+          {!feedLoading && !feedError && roots.map((root) => <article key={root.id} className={styles.thread}>
             {renderMessage(root)}
             <div className={styles.replies}>{visibleMessages.filter((message) => message.parent_id === root.id).map((reply) =>
               <div className={styles.reply} key={reply.id}>{renderMessage(reply)}</div>)}</div>

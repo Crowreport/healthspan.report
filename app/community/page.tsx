@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Footer, Header } from "@/components/layout";
 import { getCurrentUser } from "@/lib/auth";
 import CommunityExperience from "./CommunityExperience";
@@ -25,9 +24,6 @@ export default async function CommunityPage({
         <p className={styles.eyebrow}>Healthspan Report</p>
         <h1>Community Groups</h1>
         <p>Find people with shared interests and join the conversation.</p>
-        {isDevelopment && !demo && (
-          <Link className={styles.demoLink} href="/community?demo=1">Open meeting demo</Link>
-        )}
       </header>
       <CommunityExperience member={member} demo={demo} />
     </main>

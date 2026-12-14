@@ -76,14 +76,3 @@
   .board { grid-template-columns: 1fr; }
   .profileLink { margin-left: 0; }
 }
-
-.demoLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  margin-top: .75rem;
-  color: var(--color-primary-hover);
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: .18em;
-}

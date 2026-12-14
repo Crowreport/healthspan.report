@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState, Suspense } from "react";
 import Link from "next/link";
 
 import { createClient } from "@/utils/supabase/client";
@@ -16,6 +16,24 @@ import {
 } from "@/lib/authFlow";
 import NewsletterConsent from "@/components/newsletter/NewsletterConsent";
 import { NEWSLETTER_CONSENT_VERSION } from "@/lib/newsletter";
+
+function SignInReturnLink() {
+  const searchParams = useSearchParams();
+
+  const destination = safeAuthReturnPath(
+    searchParams.get("redirectedFrom")
+  );
+
+  return (
+    <Link
+      href={`/login?redirectedFrom=${encodeURIComponent(destination)}`}
+      className={styles.link}
+    >
+      Sign in
+    </Link>
+  );
+}
+
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -216,9 +234,15 @@ export default function SignUpPage() {
 
             <p className={styles.footerText}>
               Already have an account?{" "}
-              <Link href="/login" className={styles.link}>
-                Sign in
-              </Link>
+              <Suspense
+                fallback={
+                  <Link href="/login" className={styles.link}>
+                    Sign in
+                  </Link>
+                }
+              >
+                <SignInReturnLink />
+              </Suspense>
             </p>
 
             <p className={styles.terms}>

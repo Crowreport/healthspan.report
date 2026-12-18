@@ -15,6 +15,7 @@ export const navItems: NavItem[] = [
   { label: "Topics", href: "/topics" },
   { label: "Research", href: "/research" },
   { label: "Library", href: "/library" },
+  { label: "Community", href: "/community" },
   { label: "About", href: "/about" },
 ];
 

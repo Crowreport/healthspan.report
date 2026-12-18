@@ -1,16 +1,39 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState, Suspense } from "react";
 import Link from "next/link";
 
 import { createClient } from "@/utils/supabase/client";
 import { Header, Footer } from "@/components/layout";
 import { Button, Input, Logo } from "@/components/ui";
 import styles from "./page.module.css";
-import { authCallbackUrl, authEmailError, passwordValidation } from "@/lib/authFlow";
+import {
+  authCallbackUrl,
+  authEmailError,
+  passwordValidation,
+  safeAuthReturnPath,
+} from "@/lib/authFlow";
 import NewsletterConsent from "@/components/newsletter/NewsletterConsent";
 import { NEWSLETTER_CONSENT_VERSION } from "@/lib/newsletter";
+
+function SignInReturnLink() {
+  const searchParams = useSearchParams();
+
+  const destination = safeAuthReturnPath(
+    searchParams.get("redirectedFrom")
+  );
+
+  return (
+    <Link
+      href={`/login?redirectedFrom=${encodeURIComponent(destination)}`}
+      className={styles.link}
+    >
+      Sign in
+    </Link>
+  );
+}
+
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -65,10 +88,22 @@ export default function SignUpPage() {
     submitting.current = true;
     setLoading(true);
     try {
+      const destination = safeAuthReturnPath(
+        new URL(window.location.href).searchParams.get("redirectedFrom")
+      );
+
+      const confirmationUrl = new URL(
+        authCallbackUrl(window.location.origin, "signup")
+      );
+
+      const loginReturnUrl =
+        `/login?message=email-verified&redirectedFrom=${encodeURIComponent(destination)}`;
+
+      confirmationUrl.searchParams.set("next", loginReturnUrl);
       const { error: signUpError } = await supabase.auth.signUp({
         email: email.trim(), password,
         options: {
-          emailRedirectTo: authCallbackUrl(window.location.origin, "signup"),
+          emailRedirectTo: confirmationUrl.toString(),
           data: {
             username: username.trim(), first_name: firstName.trim(), last_name: lastName.trim(),
             newsletter_opt_in: newsletterOptIn,
@@ -199,9 +234,15 @@ export default function SignUpPage() {
 
             <p className={styles.footerText}>
               Already have an account?{" "}
-              <Link href="/login" className={styles.link}>
-                Sign in
-              </Link>
+              <Suspense
+                fallback={
+                  <Link href="/login" className={styles.link}>
+                    Sign in
+                  </Link>
+                }
+              >
+                <SignInReturnLink />
+              </Suspense>
             </p>
 
             <p className={styles.terms}>
